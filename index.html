@@ -800,7 +800,16 @@ function mpUnverField(e,k){
  if(!cd[k]||!cd[k].length||cd[k].join(' / ')!==e[k])return '';
  return ' <span class="badge red" style="font-size:11px">⚠ من ورق SAP1 - غير مؤكد</span>';
 }
-function mpBrgLines(b){return b.map(function(x){return '<div dir="ltr" style="text-align:left;white-space:pre-wrap">'+esc(x)+'</div>'}).join('')}
+function brgClean(x){
+ var t=String(x);
+ t=t.replace(/\s*\[\s*مشترك[^\]]*\]/g,'');
+ t=t.replace(/\s*\(\s*سطر[^)]*\)/g,'');
+ t=t.replace(/\s*⚠\s*حسن يراجع الكود/g,'');
+ t=t.replace(/[ \t]{2,}/g,' ');
+ t=t.replace(/\s*:\s*/g,': ');
+ return t.replace(/\s+$/,'');
+}
+function mpBrgLines(b){return b.map(function(x){return '<div dir="ltr" style="text-align:left;white-space:pre-wrap">'+esc(brgClean(x))+'</div>'}).join('')}
 function mpBrgList(e){
  var b=e.bearings||[];
  return '<div style="margin-top:6px;font-size:12px;line-height:1.5;color:#44525d;text-align:left" dir="ltr"><b>Bearing:</b>'+(b.length?mpBrgLines(b):' <span style="opacity:.6">—</span>')+'</div>';
