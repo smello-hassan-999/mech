@@ -332,7 +332,7 @@ function logCard(x){
  if(x.reason)h+='<div class="kv"><b>سبب التأجيل: </b>'+esc(x.reason)+'</div>';
  if(x.todo)h+='<div class="kv"><b>مطلوب من الوردية الجاية: </b>'+esc(x.todo)+'</div>';
  if(x.due)h+='<div class="kv"><b>الموعد الجديد: </b>'+fmt(x.due)+'</div>';
- c.f.forEach(function(f){if(f[2]==='i'||f[2]==='t')h+='<div class="kv"><b>صور '+f[1]+': </b>'+phBar('l|'+x.id+'|'+f[0])+'</div>'});
+ c.f.forEach(function(f){if((f[2]==='i'||f[2]==='t')&&!(x.sec==='ws'&&['who','eng','tech','mats','details'].indexOf(f[0])>=0))h+='<div class="kv"><b>صور '+f[1]+': </b>'+phBar('l|'+x.id+'|'+f[0])+'</div>'});
  h+='<div class="row" style="margin-top:10px;justify-content:flex-start;flex-wrap:wrap">'+'<button class="sm" onclick="logForm(\''+x.id+'\')">تعديل</button><button class="sm" onclick="delLog(\''+x.id+'\')">مسح</button><button class="sm" onclick="waLog(\''+x.id+'\')">واتساب</button></div></div>';
  return h;
 }
