@@ -317,7 +317,8 @@ function secBody(k){
  }
  l=l.slice().sort(function(x,y){return (!!x.done-!!y.done)||(y.date||'').localeCompare(x.date||'')||y.id.localeCompare(x.id)});
  if(c.tabs)b='<div class="card"><div class="row" style="gap:8px"><input id="qa" placeholder="اكتب البند هنا" style="margin:0" onkeydown="if(event.key===\'Enter\')addQuick()"><button class="btn" style="flex:none" onclick="addQuick()">إضافة</button></div></div>'+b;
- return b+(l.map(logCard).join('')||'<div class="empty">مفيش تسجيلات هنا لسه.</div>');
+ var pre=(k==='pm'&&S.f!=='done')?pmLateHtml():'';
+ return pre+b+(l.map(logCard).join('')||'<div class="empty">مفيش تسجيلات هنا لسه.</div>');
 }
 function logCard(x){
  var c=SEC[x.sec],wsx=x.sec==='ws',h='<div class="card"><div class="row"><span class="mini">'+fmt(x.date)+(x.sec==='sh'&&x.shift?' · '+esc(x.shift):'')+'</span>';
@@ -893,6 +894,60 @@ function mpBrgList(e){
  var b=e.bearings||[];
  return '<div style="margin-top:6px;font-size:12px;line-height:1.5;color:#44525d;text-align:left" dir="ltr"><b>Bearing:</b>'+(b.length?mpBrgLines(b):' <span style="opacity:.6">—</span>')+'</div>';
 }
+/* ===== المتأخر من خطة الصيانة بينزل لوحده في الصيانات المؤجلة ===== */
+var MP_LATE_FROM='2027-01-01';
+function mpSapLabel(p){return p==='S2'?'SAP 2 (10120)':'SAP 1 (10110)'}
+function mpLateItems(){
+ if(!MP_READY)return [];
+ var t=today(),I=mpIdx(),out=[];
+ mpAllEq().forEach(function(e){
+  mpVis(e.id).forEach(function(v){
+   if(v.d<MP_LATE_FROM||v.d>=t)return;
+   var k=mpKey(e.id,v.d,v.L);
+   if(mpIsDone(I[k]))return;
+   if(e.plant==='S2'&&mpShared(v))return;
+   out.push({e:e,d:v.d,L:v.L,k:k});
+  });
+ });
+ out.sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:(a.e.key-b.e.key)});
+ return out;
+}
+function pmOpenVisit(k){
+ S.v='sec';S.s='mp';S.f='all';S.a=null;S.e=null;
+ MP.from='home';MP.v='visit';MP.k=k;render();window.scrollTo(0,0);
+}
+function pmLateHtml(){
+ if(!MP_READY){mpLoadData();return '<div class="card"><b>متأخر من خطة الصيانة</b><div class="mini" style="margin-top:6px">بيحمل...</div></div>'}
+ var l=mpLateItems(),h='';
+ h+='<div class="card"><div class="row"><div><b>متأخر من خطة الصيانة</b><div class="mini" style="margin-top:4px">أي صيانة عدّى موعدها ومتعلمش عليها ✓ بتنزل هنا لوحدها باسم المعدة والساب. علّم عليها لما تتعمل وهتطلع من هنا.</div></div><span class="badge '+(l.length?'red':'green')+'">'+l.length+'</span></div>'
+  +'<div class="mini" style="margin-top:6px">بيتحسب من '+fmt(MP_LATE_FROM)+' — اللي قبل كده مش بيتحسب.'+pmExcludedNote()+'</div></div>';
+ if(!l.length)return h+'<div class="empty">مفيش حاجة متأخرة. 👌</div>';
+ var cap=l.slice(0,60);
+ h+=cap.map(function(v){
+  return '<div class="card tap" style="padding:10px 12px" onclick="pmOpenVisit(\''+v.k+'\')"><div class="row" style="gap:12px;justify-content:flex-start">'
+   +'<input type="checkbox" style="width:30px;height:30px;margin:0;flex:none" onclick="event.stopPropagation()" onchange="pmLateDone(\''+v.k+'\')">'
+   +'<div style="flex:1;min-width:0"><div class="name" style="font-size:16px">'+esc(v.e.tag||v.e.name)+'</div><div class="sub">'+esc(v.e.tag?v.e.name:'')+' · '+esc(mpSapLabel(v.e.plant))+' · '+esc(MPUA[v.e.unit]||v.e.unit)+'</div></div>'
+   +'<div style="text-align:left;flex:none"><span class="badge red">'+MPT[v.L]+'</span><div class="mini" style="margin-top:4px">'+mpShort(v.d)+'</div></div></div></div>';
+ }).join('');
+ if(l.length>cap.length)h+='<div class="mini" style="margin:8px 2px">وفيه كمان '+(l.length-cap.length)+' غيرهم.</div>';
+ return h;
+}
+function pmExcludedNote(){
+ if(!(MP_LATE_FROM>MP_START))return '';
+ var t=today(),I=mpIdx(),n=0;
+ mpAllEq().forEach(function(e){
+  mpVis(e.id).forEach(function(v){
+   if(v.d<MP_START||v.d>=MP_LATE_FROM||v.d>=t)return;
+   var k=mpKey(e.id,v.d,v.L);
+   if(mpIsDone(I[k]))return;
+   if(e.plant==='S2'&&mpShared(v))return;
+   n++;
+  });
+ });
+ return n?' وفيه '+n+' صيانة فاتت قبل كده ومش محسوبة.':'';
+}
+function pmLateDone(k){mpTogVisit(k)}
+
 var _mpRender=render;
 render=function(){
  if(SITE==='g'&&S.v==='sec'&&S.s==='mp'){mpPage();return}
