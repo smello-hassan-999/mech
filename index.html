@@ -72,7 +72,7 @@ var D={areas:[],logs:[]},SNAP={},DIRTY=false,VER=0,AUTH=null,ONLINE=true,BUSY=fa
 try{AUTH=JSON.parse(localStorage.getItem('plant-auth'))}catch(e){AUTH=null}
 var SITE=null,PF='';
 function CK(){return SITE==='2'?'plant-cache-s2':SITE==='3'?'plant-cache-s3':SITE==='4'?'plant-cache-s4':SITE==='g'?'plant-cache-g':'plant-cache-v2'}
-function inSite(r){if(SITE==='g')return r.kind==='lg';if(r.kind==='lg')return false;var p=r.id.slice(0,3);return (p==='s2:'?'2':p==='s3:'?'3':p==='s4:'?'4':'1')===SITE}
+function inSite(r){if(r.kind==='tm'||r.kind==='mp')return false;if(SITE==='g')return r.kind==='lg';if(r.kind==='lg')return false;var p=r.id.slice(0,3);return (p==='s2:'?'2':p==='s3:'?'3':p==='s4:'?'4':'1')===SITE}
 function cj(o){if(Array.isArray(o))return '['+o.map(cj).join(',')+']';if(o&&typeof o==='object')return '{'+Object.keys(o).sort().map(function(k){return JSON.stringify(k)+':'+cj(o[k])}).join(',')+'}';return JSON.stringify(o)}
 function fixD(){if(!D.logs)D.logs=[];D.areas.forEach(function(a){a.equip.forEach(function(e){if(e.oil==null)e.oil='';if(e.pg==null)e.pg='';if(e.mg==null)e.mg='';if(e.pb==null)e.pb='';if(e.mb==null)e.mb='';if(!e.bearings)e.bearings=[];if(!e.entries)e.entries=[];if(e.notes==null)e.notes='';if(!e.ph)e.ph={}})})}
 function toRows(d){
@@ -186,6 +186,7 @@ function showPicker(){
  h+=['1','2'].map(function(n){return '<div class="card tap" onclick="chooseSite(\''+n+'\')" style="padding:26px 14px"><div class="row"><div class="name" style="font-size:24px">SAP'+n+'</div><span class="badge">دخول ←</span></div></div>'}).join('');
  h+='<div class="card tap" onclick="chooseSite(\'4\')" style="padding:26px 14px"><div class="row"><div class="name" style="font-size:24px">🔩 البلوف</div><span class="badge">دخول ←</span></div></div>';
  h+='<div class="mini" style="margin:14px 2px 6px">مواضيع عامة</div>'+Object.keys(SEC).map(function(k){var c=SEC[k];return '<div class="card tap" onclick="chooseSite(\'g\',\''+k+'\')"><div class="row"><div class="name">'+c.ic+' '+c.n+'</div><span class="badge">دخول ←</span></div></div>'}).join('');
+ h+='<div class="mini" style="margin:14px 2px 6px">الفريق</div><div class="card tap" onclick="teamSheet()"><div class="row"><div class="name">👥 أرقام الفريق</div><span class="badge">'+(TEAM.length?TEAM.length+' رقم':'دخول ←')+'</span></div></div>';
  document.getElementById('app').innerHTML=h;
 }
 function chooseSite(n,sec){
@@ -196,6 +197,7 @@ function chooseSite(n,sec){
 function pickSite(){if(DIRTY){alert('استنى ثواني لحد ما التعديل يتحفظ.');return}location.reload()}
 function boot(){
  if(!AUTH){showLogin();return}
+ teamLoad();
  if(!SITE){showPicker();return}
  if(LOADED)render();else{document.getElementById('hdr').innerHTML='<h1>سجل المعدات</h1>';document.getElementById('app').innerHTML='<div class="empty">بيحمل...</div>'}
  pull().then(function(){if(!LOADED){document.getElementById('app').innerHTML='<div class="empty">مفيش اتصال بالسيرفر. جرب تاني بعد شوية.</div>';return}fixD();migrate();render()});
@@ -517,8 +519,15 @@ function logText(k,x){
 }
 function waAsk(t){
  WAPEND=t;
- modal('<h3>ابلغ حسن على واتساب</h3><div class="mini" style="margin:6px 0 8px">هيفتح واتساب برسالة جاهزة على رقم حسن. دوس إرسال وخلاص.</div><textarea readonly style="min-height:130px">'+esc(t)+'</textarea><div class="row" style="margin-top:12px"><button class="btn" onclick="waOpen()">افتح واتساب</button><button class="btn sec" onclick="closeM()">مش دلوقتي</button></div>');
+ var rec=[{n:'حسن',num:WANUM}].concat((TEAM||[]).map(function(x){return {n:(x.label||x.num),num:teamNorm(x.num)}}));
+ if(rec.length<2){
+  modal('<h3>ابلغ حسن على واتساب</h3><div class="mini" style="margin:6px 0 8px">هيفتح واتساب برسالة جاهزة على رقم حسن. دوس إرسال وخلاص.</div><textarea readonly style="min-height:130px">'+esc(t)+'</textarea><div class="row" style="margin-top:12px"><button class="btn" onclick="waOpen()">افتح واتساب</button><button class="btn sec" onclick="closeM()">مش دلوقتي</button></div>');
+  return;
+ }
+ var bt=rec.map(function(r,i){return '<button class="btn'+(i?' sec':'')+'" style="margin:6px 0 0 6px" onclick="waOpenTo(\''+r.num+'\')">'+esc(r.n)+'</button>'}).join('');
+ modal('<h3>ابعت على واتساب</h3><div class="mini" style="margin:6px 0 8px">اختار مين توصله الرسالة.</div><textarea readonly style="min-height:130px">'+esc(t)+'</textarea><div class="row" style="margin-top:12px;flex-wrap:wrap;justify-content:flex-start">'+bt+'</div><div class="row" style="margin-top:10px"><button class="btn sec" onclick="closeM()">مش دلوقتي</button></div>');
 }
+function waOpenTo(num){var u='https://wa.me/'+num+'?text='+encodeURIComponent(WAPEND);closeM();try{window.location.href=u}catch(e){}}
 function waOpen(){var u='https://wa.me/'+WANUM+'?text='+encodeURIComponent(WAPEND);closeM();try{window.location.href=u}catch(e){}}
 function waEntry(id){var a=area(S.a),e=equip(a,S.e),x=e.entries.filter(function(y){return y.id===id})[0];if(x)waAsk(entryText(a,e,x))}
 function waLog(id){var x=logById(id);if(x)waAsk(logText(x.sec,x))}
@@ -530,6 +539,61 @@ function afterNew(kind,obj){
   else waAsk(logText(obj.sec,obj));
  },350);
 }
+
+/* ===== أرقام الفريق ===== */
+var TEAM=[],TEAM_READY=false;
+function teamNorm(n){
+ var s=String(n==null?'':n).replace(/[^0-9+]/g,'');
+ if(!s)return '';
+ if(s.charAt(0)==='+')s=s.slice(1);
+ if(s.indexOf('00')===0)s=s.slice(2);
+ if(s.charAt(0)==='0')s='20'+s.slice(1);
+ return s;
+}
+function teamLoad(cb){
+ if(!AUTH){if(cb)cb();return}
+ api('plant_rows?select=id,data&kind=eq.tm&limit=5').then(function(rows){
+  TEAM=[];(rows||[]).forEach(function(r){var v=(r.data||{}).v;if(v&&v.length)TEAM=v});
+  TEAM_READY=true;if(cb)cb();
+ }).catch(function(){if(cb)cb()});
+}
+function teamSave(){
+ var row={id:'tm:list',kind:'tm',data:{v:TEAM},updated_at:new Date().toISOString()};
+ return api('plant_rows?on_conflict=id',{method:'POST',headers:{'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify([row])});
+}
+function teamSheet(){teamLoad(function(){teamDraw()})}
+function teamDraw(){
+ var h='<h3>أرقام الفريق</h3><div class="mini" style="margin:6px 0 10px">أرقام المهندسين اللي معانا. محفوظة على السيرفر وبتظهر لأي حد داخل بكلمة السر، ومش ظاهرة على النت.</div>';
+ if(!TEAM.length)h+='<div class="empty">لسه مفيش أرقام.</div>';
+ h+=TEAM.map(function(t,i){
+  return '<div class="card" style="margin:8px 0"><div class="row"><div><div class="name">'+esc(t.label||'رقم')+'</div><div class="sub" dir="ltr" style="text-align:left">'+esc(t.num)+'</div></div>'+
+   '<div class="row" style="gap:6px;flex:none">'+
+   '<button class="sm" onclick="teamWa('+i+')">واتساب</button>'+
+   '<button class="sm" onclick="teamCall('+i+')">اتصال</button>'+
+   (isOwner()?'<button class="sm" style="background:#fde4e1;color:#a3281b" onclick="teamDel('+i+')">مسح</button>':'')+
+   '</div></div></div>';
+ }).join('');
+ if(isOwner())h+='<div class="card" style="margin:8px 0"><label>رقم الموبايل</label><input id="tn" inputmode="tel" placeholder="01xxxxxxxxx"><label>اسم أو وصف (اختياري)</label><input id="tl" placeholder="مثال: مهندس الوردية"><button class="btn" style="margin-top:12px" onclick="teamAdd()">إضافة الرقم</button></div>';
+ h+='<div class="row" style="margin-top:14px"><button class="btn sec" onclick="closeM()">إغلاق</button></div>';
+ modal(h);
+}
+function teamAdd(){
+ if(!isOwner())return;
+ var n=String(val('tn')||'').trim(),l=String(val('tl')||'').trim(),nn=teamNorm(n);
+ if(nn.length<10){alert('الرقم مش كامل. اكتبه زي 01xxxxxxxxx');return}
+ if(TEAM.some(function(t){return teamNorm(t.num)===nn})){alert('الرقم ده موجود بالفعل.');return}
+ var item={id:uid(),num:n,label:l};
+ TEAM.push(item);
+ teamSave().then(function(){teamDraw();if(SITE)render();else showPicker()}).catch(function(){TEAM=TEAM.filter(function(t){return t.id!==item.id});alert('الرقم ماتحفظش. جرب تاني.')});
+}
+function teamDel(i){
+ if(!isOwner())return;var t=TEAM[i];if(!t)return;
+ if(!confirm('شيل الرقم ده من الفريق؟'))return;
+ TEAM.splice(i,1);
+ teamSave().then(function(){teamDraw();if(SITE)render();else showPicker()}).catch(function(){TEAM.splice(i,0,t);alert('ماتحفظش. جرب تاني.')});
+}
+function teamWa(i){var t=TEAM[i];if(!t)return;var u='https://wa.me/'+teamNorm(t.num);try{window.open(u,'_blank')}catch(e){window.location.href=u}}
+function teamCall(i){var t=TEAM[i];if(!t)return;try{window.location.href='tel:'+teamNorm(t.num)}catch(e){}}
 
 /* ===== خطة الصيانة (جديد) ===== */
 var MPD={"eq":{"S1":[],"S2":[]},"procs":{},"lub":{},"plan":{}};
