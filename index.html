@@ -186,7 +186,7 @@ function showPicker(){
  h+=['1','2'].map(function(n){return '<div class="card tap" onclick="chooseSite(\''+n+'\')" style="padding:26px 14px"><div class="row"><div class="name" style="font-size:24px">SAP'+n+'</div><span class="badge">دخول ←</span></div></div>'}).join('');
  h+='<div class="card tap" onclick="chooseSite(\'4\')" style="padding:26px 14px"><div class="row"><div class="name" style="font-size:24px">🔩 البلوف</div><span class="badge">دخول ←</span></div></div>';
  h+='<div class="mini" style="margin:14px 2px 6px">مواضيع عامة</div>'+Object.keys(SEC).map(function(k){var c=SEC[k];return '<div class="card tap" onclick="chooseSite(\'g\',\''+k+'\')"><div class="row"><div class="name">'+c.ic+' '+c.n+'</div><span class="badge">دخول ←</span></div></div>'}).join('');
- h+='<div class="mini" style="margin:14px 2px 6px">الفريق</div><div class="card tap" onclick="teamSheet()"><div class="row"><div class="name">👥 أرقام الفريق</div><span class="badge">'+(TEAM.length?TEAM.length+' رقم':'دخول ←')+'</span></div></div>';
+ h+='<div class="mini" style="margin:14px 2px 6px">الفريق</div><div class="card tap" onclick="teamSheet()"><div class="row"><div class="name">👥 أعضاء الفريق</div><span class="badge">'+(TEAM.length?TEAM.length+' عضو':'دخول ←')+'</span></div></div>';
  document.getElementById('app').innerHTML=h;
 }
 function chooseSite(n,sec){
@@ -519,7 +519,7 @@ function logText(k,x){
 }
 function waAsk(t){
  WAPEND=t;
- var rec=[{n:'حسن',num:WANUM}].concat((TEAM||[]).map(function(x){return {n:(x.label||x.num),num:teamNorm(x.num)}}));
+ var rec=[{n:'حسن',num:WANUM}].concat((TEAM||[]).map(function(x){return {n:(x.label&&String(x.label).trim()?x.label.trim():'عضو الفريق — '+x.num),num:teamNorm(x.num)}}));
  if(rec.length<2){
   modal('<h3>ابلغ حسن على واتساب</h3><div class="mini" style="margin:6px 0 8px">هيفتح واتساب برسالة جاهزة على رقم حسن. دوس إرسال وخلاص.</div><textarea readonly style="min-height:130px">'+esc(t)+'</textarea><div class="row" style="margin-top:12px"><button class="btn" onclick="waOpen()">افتح واتساب</button><button class="btn sec" onclick="closeM()">مش دلوقتي</button></div>');
   return;
@@ -540,7 +540,7 @@ function afterNew(kind,obj){
  },350);
 }
 
-/* ===== أرقام الفريق ===== */
+/* ===== أعضاء الفريق ===== */
 var TEAM=[],TEAM_READY=false;
 function teamNorm(n){
  var s=String(n==null?'':n).replace(/[^0-9+]/g,'');
@@ -550,6 +550,7 @@ function teamNorm(n){
  if(s.charAt(0)==='0')s='20'+s.slice(1);
  return s;
 }
+function teamName(t){return (t&&t.label&&String(t.label).trim())?String(t.label).trim():'مهندس'}
 function teamLoad(cb){
  if(!AUTH){if(cb)cb();return}
  api('plant_rows?select=id,data&kind=eq.tm&limit=5').then(function(rows){
@@ -563,32 +564,46 @@ function teamSave(){
 }
 function teamSheet(){teamLoad(function(){teamDraw()})}
 function teamDraw(){
- var h='<h3>أرقام الفريق</h3><div class="mini" style="margin:6px 0 10px">أرقام المهندسين اللي معانا. محفوظة على السيرفر وبتظهر لأي حد داخل بكلمة السر، ومش ظاهرة على النت.</div>';
- if(!TEAM.length)h+='<div class="empty">لسه مفيش أرقام.</div>';
+ var h='<h3>أعضاء الفريق</h3><div class="mini" style="margin:6px 0 10px">كل مهندس معانا في التطبيق: اسمه ورقمه. محفوظين على السيرفر وبيظهروا لأي حد داخل بكلمة السر، ومش ظاهرين على النت.</div>';
+ if(!TEAM.length)h+='<div class="empty">لسه مفيش أعضاء.</div>';
  h+=TEAM.map(function(t,i){
-  return '<div class="card" style="margin:8px 0"><div class="row"><div><div class="name">'+esc(t.label||'رقم')+'</div><div class="sub" dir="ltr" style="text-align:left">'+esc(t.num)+'</div></div>'+
-   '<div class="row" style="gap:6px;flex:none">'+
+  var noName=(t.label&&String(t.label).trim())?'':'<div class="mini">من غير اسم — دوس تعديل واكتب اسمه</div>';
+  return '<div class="card" style="margin:8px 0"><div class="row"><div><div class="name">'+esc(teamName(t))+'</div>'+noName+'<div class="sub" dir="ltr" style="text-align:left">'+esc(t.num)+'</div></div>'+
+   '<div class="row" style="gap:6px;flex:none;flex-wrap:wrap;justify-content:flex-end">'+
    '<button class="sm" onclick="teamWa('+i+')">واتساب</button>'+
    '<button class="sm" onclick="teamCall('+i+')">اتصال</button>'+
-   (isOwner()?'<button class="sm" style="background:#fde4e1;color:#a3281b" onclick="teamDel('+i+')">مسح</button>':'')+
+   (isOwner()?'<button class="sm" onclick="teamEdit('+i+')">تعديل</button><button class="sm" style="background:#fde4e1;color:#a3281b" onclick="teamDel('+i+')">مسح</button>':'')+
    '</div></div></div>';
  }).join('');
- if(isOwner())h+='<div class="card" style="margin:8px 0"><label>رقم الموبايل</label><input id="tn" inputmode="tel" placeholder="01xxxxxxxxx"><label>اسم أو وصف (اختياري)</label><input id="tl" placeholder="مثال: مهندس الوردية"><button class="btn" style="margin-top:12px" onclick="teamAdd()">إضافة الرقم</button></div>';
+ if(isOwner())h+='<div class="card" style="margin:8px 0"><label>اسم المهندس</label><input id="tn" placeholder="اكتب الاسم"><label>رقم الموبايل</label><input id="tl" inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx"><button class="btn" style="margin-top:12px" onclick="teamAdd()">إضافة عضو</button></div>';
  h+='<div class="row" style="margin-top:14px"><button class="btn sec" onclick="closeM()">إغلاق</button></div>';
  modal(h);
 }
 function teamAdd(){
  if(!isOwner())return;
- var n=String(val('tn')||'').trim(),l=String(val('tl')||'').trim(),nn=teamNorm(n);
+ var nm=String(val('tn')||'').trim(),n=String(val('tl')||'').trim(),nn=teamNorm(n);
  if(nn.length<10){alert('الرقم مش كامل. اكتبه زي 01xxxxxxxxx');return}
- if(TEAM.some(function(t){return teamNorm(t.num)===nn})){alert('الرقم ده موجود بالفعل.');return}
- var item={id:uid(),num:n,label:l};
+ if(TEAM.some(function(t){return teamNorm(t.num)===nn})){alert('الرقم ده مسجل لعضو موجود بالفعل.');return}
+ var item={id:uid(),num:n,label:nm};
  TEAM.push(item);
- teamSave().then(function(){teamDraw();if(SITE)render();else showPicker()}).catch(function(){TEAM=TEAM.filter(function(t){return t.id!==item.id});alert('الرقم ماتحفظش. جرب تاني.')});
+ teamSave().then(function(){teamDraw();if(SITE)render();else showPicker()}).catch(function(){TEAM=TEAM.filter(function(t){return t.id!==item.id});alert('ماتحفظش. جرب تاني.')});
+}
+function teamEdit(i){
+ if(!isOwner())return;var t=TEAM[i];if(!t)return;
+ modal('<h3>تعديل عضو الفريق</h3><label>اسم المهندس</label><input id="en" value="'+esc(t.label||'')+'" placeholder="اكتب الاسم"><label>رقم الموبايل</label><input id="eu" dir="ltr" inputmode="tel" value="'+esc(t.num)+'"><div class="row" style="margin-top:14px"><button class="btn" onclick="teamSaveEdit('+i+')">حفظ</button><button class="btn sec" onclick="teamDraw()">إلغاء</button></div>');
+}
+function teamSaveEdit(i){
+ if(!isOwner())return;var t=TEAM[i];if(!t)return;
+ var nm=String(val('en')||'').trim(),n=String(val('eu')||'').trim(),nn=teamNorm(n);
+ if(nn.length<10){alert('الرقم مش كامل. اكتبه زي 01xxxxxxxxx');return}
+ if(TEAM.some(function(x,j){return j!==i&&teamNorm(x.num)===nn})){alert('الرقم ده مسجل لعضو تاني.');return}
+ var old={label:t.label,num:t.num};
+ t.label=nm;t.num=n;
+ teamSave().then(function(){teamDraw();if(SITE)render();else showPicker()}).catch(function(){t.label=old.label;t.num=old.num;alert('ماتحفظش. جرب تاني.')});
 }
 function teamDel(i){
  if(!isOwner())return;var t=TEAM[i];if(!t)return;
- if(!confirm('شيل الرقم ده من الفريق؟'))return;
+ if(!confirm('شيل العضو ده من الفريق؟'))return;
  TEAM.splice(i,1);
  teamSave().then(function(){teamDraw();if(SITE)render();else showPicker()}).catch(function(){TEAM.splice(i,0,t);alert('ماتحفظش. جرب تاني.')});
 }
